@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Inventario - Taller Mecánico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">
+                    🔧 Sistema de Inventario
+                </h1>
+                <p class="text-slate-400">Panel de Control de Repuestos y Herramientas</p>
+            </div>
+            <button onclick="openModal('add')" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-semibold transition-all shadow-lg shadow-blue-900/20 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                </svg>
+                Nuevo Componente
+            </button>
+        </header>
+
+        <!-- Stats & Filter -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="glass-card p-6 rounded-2xl">
+                <p class="text-slate-400 text-sm">Total de Ítems</p>
+                <h3 id="total-items" class="text-2xl font-bold">0</h3>
+            </div>
+            <div class="glass-card p-6 rounded-2xl border-l-4 border-yellow-500">
+                <p class="text-slate-400 text-sm">Stock Bajo (< 5)</p>
+                <h3 id="low-stock-count" class="text-2xl font-bold">0</h3>
+            </div>
+            <div class="glass-card p-4 rounded-2xl flex items-center">
+                <div class="relative w-full">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3">
+                        <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </span>
+                    <input type="text" id="search-input" placeholder="Buscar por nombre o categoría..." 
+                        class="w-full bg-slate-800/50 border border-slate-700 rounded-xl py-2 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+                </div>
+            </div>
+        </div>
+
+        <!-- Inventory Table -->
+        <div class="glass-card rounded-2xl overflow-hidden shadow-2xl">
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-800/50 border-b border-slate-700">
+                            <th class="p-4 font-semibold text-slate-300">Componente</th>
+                            <th class="p-4 font-semibold text-slate-300">Categoría</th>
+                            <th class="p-4 font-semibold text-slate-300">Stock</th>
+                            <th class="p-4 font-semibold text-slate-300">Precio Unit.</th>
+                            <th class="p-4 font-semibold text-slate-300">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-body">
+                        <!-- Items injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+            <div id="empty-state" class="hidden p-12 text-center text-slate-500">
+                No se encontraron componentes en el inventario.
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Add/Edit -->
+    <div id="modal-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-800 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="p-6 border-b border-slate-700 flex justify-between items-center">
+                <h2 id="modal-title" class="text-xl font-bold">Añadir Componente</h2>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="inventory-form" class="p-6 space-y-4">
+                <input type="hidden" id="edit-id">
+                <div>
+                    <label class="block text-sm font-medium text-slate-400 mb-1">Nombre del Componente</label>
+                    <input type="text" id="comp-name" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none text-white">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-400 mb-1">Categoría</label>
+                    <select id="comp-category" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none text-white">
+                        <option value="Motor">Motor</option>
+                        <option value="Frenos">Frenos</option>
+                        <option value="Suspensión">Suspensión</option>
+                        <option value="Eléctrico">Eléctrico</option>
+                        <option value="Lubricantes">Lubricantes</option>
+                        <option value="Herramientas">Herramientas</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Cantidad (Stock)</label>
+                        <input type="number" id="comp-stock" min="0" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none text-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Precio ($)</label>
+                        <input type="number" id="comp-price" step="0.01" min="0" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none text-white">
+                    </div>
+                </div>
+                <div class="pt-4 flex gap-3">
+                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 transition-colors font-semibold">Cancelar</button>
+                    <button type="submit" id="submit-btn" class="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 transition-colors font-semibold">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification system -->
+    <div id="notification" class="fixed bottom-8 right-8 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-emerald-500 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            <span id="notif-text">Acción realizada con éxito</span>
+        </div>
+    </div>
+
+    <script>
+        // Initial Data
+        let inventory = [
+            { id: 1, name: "Pastillas de Freno Cerámicas", category: "Frenos", stock: 12, price: 45.50 },
+            { id: 2, name: "Aceite Sintético 5W-30", category: "Lubricantes", stock: 24, price: 32.00 },
+            { id: 3, name: "Bujía Iridium", category: "Motor", stock: 4, price: 12.90 },
+            { id: 4, name: "Amortiguador Delantero", category: "Suspensión", stock: 2, price: 89.00 }
+        ];
+
+        const inventoryBody = document.getElementById('inventory-body');
+        const searchInput = document.getElementById('search-input');
+        const modal = document.getElementById('modal-overlay');
+        const form = document.getElementById('inventory-form');
+        const emptyState = document.getElementById('empty-state');
+
+        // Functions
+        function renderInventory(data = inventory) {
+            inventoryBody.innerHTML = '';
+            
+            if (data.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                data.forEach(item => {
+                    const row = document.createElement('tr');
+                    row.className = "border-b border-slate-700/50 hover:bg-slate-700/20 transition-colors";
+                    
+                    const stockClass = item.stock < 5 ? 'text-yellow-500 font-bold' : 'text-slate-300';
+                    
+                    row.innerHTML = `
+                        <td class="p-4">
+                            <div class="font-medium text-white">${item.name}</div>
+                            <div class="text-xs text-slate-500">ID: #${item.id}</div>
+                        </td>
+                        <td class="p-4">
+                            <span class="px-2 py-1 rounded-md bg-slate-700 text-xs text-slate-300 border border-slate-600">${item.category}</span>
+                        </td>
+                        <td class="p-4 ${stockClass}">${item.stock} unidades</td>
+                        <td class="p-4 text-emerald-400 font-semibold">$${item.price.toFixed(2)}</td>
+                        <td class="p-4">
+                            <div class="flex gap-2">
+                                <button onclick="editItem(${item.id})" class="p-2 hover:bg-blue-500/20 text-blue-400 rounded-lg transition-colors" title="Editar">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                </button>
+                                <button onclick="deleteItem(${item.id})" class="p-2 hover:bg-red-500/20 text-red-400 rounded-lg transition-colors" title="Eliminar">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    inventoryBody.appendChild(row);
+                });
+            }
+            updateStats();
+        }
+
+        function updateStats() {
+            document.getElementById('total-items').textContent = inventory.length;
+            const lowStock = inventory.filter(item => item.stock < 5).length;
+            document.getElementById('low-stock-count').textContent = lowStock;
+        }
+
+        function openModal(mode, id = null) {
+            modal.classList.remove('hidden');
+            form.reset();
+            
+            if (mode === 'edit') {
+                document.getElementById('modal-title').textContent = "Editar Componente";
+                document.getElementById('submit-btn').textContent = "Actualizar";
+                const item = inventory.find(i => i.id === id);
+                document.getElementById('edit-id').value = item.id;
+                document.getElementById('comp-name').value = item.name;
+                document.getElementById('comp-category').value = item.category;
+                document.getElementById('comp-stock').value = item.stock;
+                document.getElementById('comp-price').value = item.price;
+            } else {
+                document.getElementById('modal-title').textContent = "Añadir Componente";
+                document.getElementById('submit-btn').textContent = "Guardar";
+                document.getElementById('edit-id').value = "";
+            }
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+        }
+
+        function showNotification(text) {
+            const notif = document.getElementById('notification');
+            document.getElementById('notif-text').textContent = text;
+            notif.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                notif.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Event Handlers
+        form.onsubmit = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-id').value;
+            const name = document.getElementById('comp-name').value;
+            const category = document.getElementById('comp-category').value;
+            const stock = parseInt(document.getElementById('comp-stock').value);
+            const price = parseFloat(document.getElementById('comp-price').value);
+
+            if (id) {
+                // Edit
+                const index = inventory.findIndex(item => item.id == id);
+                inventory[index] = { ...inventory[index], name, category, stock, price };
+                showNotification("Componente actualizado correctamente");
+            } else {
+                // Add
+                const newId = inventory.length > 0 ? Math.max(...inventory.map(i => i.id)) + 1 : 1;
+                inventory.push({ id: newId, name, category, stock, price });
+                showNotification("Nuevo componente añadido");
+            }
+
+            renderInventory();
+            closeModal();
+        };
+
+        function deleteItem(id) {
+            if (confirm("¿Estás seguro de que deseas eliminar este componente?")) {
+                inventory = inventory.filter(item => item.id !== id);
+                renderInventory();
+                showNotification("Componente eliminado");
+            }
+        }
+
+        function editItem(id) {
+            openModal('edit', id);
+        }
+
+        searchInput.oninput = (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = inventory.filter(item => 
+                item.name.toLowerCase().includes(term) || 
+                item.category.toLowerCase().includes(term)
+            );
+            renderInventory(filtered);
+        };
+
+        // Initialize
+        renderInventory();
+
+    </script>
+</body>
+</html>
